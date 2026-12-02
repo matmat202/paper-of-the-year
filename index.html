@@ -34,14 +34,20 @@ a{color:var(--accent)}
    measured height (app.js), since at 320px the fields and the search row wrap to ~190px */
 main a,main summary,main button{scroll-margin-top:calc(var(--bar-h,130px) + 8px)}
 .bar-top{position:sticky;top:0;z-index:2;background:var(--ground);padding:8px 0 8px;border-bottom:1px solid var(--line)}
-.fields{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
+.fields{margin:0;padding:0;list-style:none}
 .fields button{font:inherit;font-size:13px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink-2);cursor:pointer}
 .fields button:hover{border-color:var(--accent);color:var(--ink)}
 .fields button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
-/* wrap: at 320-360 px the select and button left the search box 81-121 px, too narrow to
-   read its own placeholder ("Title, author, year" is 126 px at the 16 px iOS size below) */
+/* wrap: at 320 px the select left the search box too narrow to read its own placeholder
+   ("Title, author, year" needs 163 px of box: the search field keeps room for its clear
+   button). "Newest" sits on the field-chip line, which always has room left at its end:
+   in this row it wrapped alone onto a third line of sticky bar at 320-375 px (+46 px). */
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.chips .fields{display:contents}
+/* a real 40 px tap target that takes a 29 px chip line: it overhangs into the 6 px gaps */
+.chips .order{margin:-5.5px 0 -5.5px auto}
 .row{display:flex;gap:6px;flex-wrap:wrap}
-.row #q{flex:1 1 160px}
+.row #q{flex:1 1 163px}
 input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 select{font:inherit;padding:9px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .order{font:inherit;font-size:13px;padding:9px 10px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-2);cursor:pointer;white-space:nowrap}
@@ -87,11 +93,13 @@ input,select,textarea{font-size:16px!important}
   <p class="story"><a href="story/">Read the story: how Stanford turned from physics to medicine &rarr;</a></p>
 
   <div class="bar-top">
-    <ul class="fields" id="fields" aria-label="Field"></ul>
+    <div class="chips">
+      <ul class="fields" id="fields" role="list" aria-label="Field"></ul>
+      <button id="order" class="order" type="button" aria-pressed="false" title="Newest years first">Newest</button>
+    </div>
     <div class="row">
       <label class="v" for="q">Search</label><input id="q" type="search" autocomplete="off" placeholder="Title, author, year">
       <label class="v" for="jump">Jump to decade</label><select id="jump"><option value="">Decade</option></select>
-      <button id="order" class="order" type="button" aria-pressed="false" title="Newest years first">Newest</button>
     </div>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
