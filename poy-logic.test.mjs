@@ -85,16 +85,24 @@ eq('empty state', L.encodeState({ domain: '', q: '' }), '');
 eq('a field with no query', L.encodeState({ domain: '2' }), '?f=2');
 eq('a query is cut at 80', L.decodeState('?q=' + 'x'.repeat(90)).q.length, 80);
 eq('fold keeps a zero', L.fold(0), '0');
-eq('state round-trips', L.decodeState(L.encodeState({ domain: '4', q: 'a b', newest: true })), { domain: '4', q: 'a b', newest: true });
-eq('newest first is in the address', L.encodeState({ domain: '', q: '', newest: true }), '?o=new');
-eq('oldest first is the default and leaves no trace', [L.encodeState({ domain: '2', newest: false }), L.decodeState('').newest, L.decodeState('?o=old').newest], ['?f=2', false, false]);
+eq('state round-trips', L.decodeState(L.encodeState({ domain: '4', q: 'a b', order: 'new' })), { domain: '4', q: 'a b', order: 'new' });
+eq('most cited round-trips', L.decodeState(L.encodeState({ domain: '', q: '', order: 'cited' })), { domain: '', q: '', order: 'cited' });
+eq('newest first is in the address', L.encodeState({ domain: '', q: '', order: 'new' }), '?o=new');
+eq('most cited is in the address', L.encodeState({ domain: '3', q: '', order: 'cited' }), '?f=3&o=cited');
+eq('oldest first is the default and leaves no trace', [L.encodeState({ domain: '2', order: '' }), L.decodeState('').order, L.decodeState('?o=old').order], ['?f=2', '', '']);
+eq('an unknown order is neither written nor read', [L.encodeState({ order: 'best' }), L.decodeState('?o=CITED').order, L.decodeState('?o=best').order], ['', '', '']);
 
 // --- order ------------------------------------------------------------------------------
 {
   const rows = [{ year: 1931 }, { year: 2019 }, { year: 1957 }, { year: 2026 }, { year: 1900 }];
-  eq('newest first sorts by year, descending', L.ordered(rows, true).map((r) => r.year), [2026, 2019, 1957, 1931, 1900]);
-  eq('oldest first keeps the data order', L.ordered(rows, false).map((r) => r.year), [1931, 2019, 1957, 2026, 1900]);
+  eq('newest first sorts by year, descending', L.ordered(rows, 'new').map((r) => r.year), [2026, 2019, 1957, 1931, 1900]);
+  eq('oldest first keeps the data order', L.ordered(rows, '').map((r) => r.year), [1931, 2019, 1957, 2026, 1900]);
   eq('ordering never flips the rows it was given', rows.map((r) => r.year), [1931, 2019, 1957, 2026, 1900]);
+  // misordered, with a tied pair given newer-first so a stable sort alone would keep it wrong
+  const c = (year, cites) => ({ year, works: [{ cites }, { cites: 99999 }] });
+  const cr = [c(1931, 500), c(2019, 9000), c(1990, 40), c(1957, 9000), c(2026, 120)];
+  eq('most cited sorts by the first work, ties to the older year', L.ordered(cr, 'cited').map((r) => r.year), [1957, 2019, 1931, 2026, 1990]);
+  eq('most cited never flips the rows it was given', cr.map((r) => r.year), [1931, 2019, 1990, 1957, 2026]);
 }
 eq('bad field falls back', L.decodeState('?f=9').domain, '');
 
@@ -210,7 +218,13 @@ ok('LDA (2003) links to the paper at jmlr.org, not a dead DOI', lda.length >= 1 
 }
 
 {
-  const all = L.ordered(L.search(D.years, '', ''), true);
+  const top = L.ordered(L.search(D.years, '', ''), 'cited');
+  const best = Math.max(...D.years.map((y) => y.top[0].cites));
+  ok('most cited opens on the shipped data\'s most cited paper and keeps every year', top[0].works[0].cites === best && top.length === D.years.length
+    && top.every((r, i) => !i || top[i - 1].works[0].cites >= r.works[0].cites), `${top[0].year} ${top[0].works[0].cites} vs ${best}`);
+  const cell = L.ordered(L.search(D.years, '', 'cell'), 'cited');
+  ok('under a search, most cited ranks by the best MATCH, not the year\'s top paper', cell.length > 1 && cell.every((r, i) => !i || cell[i - 1].works[0].cites >= r.works[0].cites));
+  const all = L.ordered(L.search(D.years, '', ''), 'new');
   eq('newest first opens on the fetch year and ends at 1900', [all[0].year, all.at(-1).year, all.length], [Number(D.fetched.slice(0, 4)), 1900, D.years.length]);
   ok('the shipped data stays oldest first after a newest-first draw', D.years.every((y, i) => !i || D.years[i - 1].year < y.year));
 }

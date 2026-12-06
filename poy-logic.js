@@ -89,24 +89,34 @@ export function asOf(fetched) {
 
 export const decadeOf = (y) => Math.floor(y / 10) * 10;
 
+// The list orders: '' oldest first (the default), 'new' newest first, 'cited' most cited first.
+export const ORDERS = ['', 'new', 'cited'];
+
 // ?f=3&q=cryptography&o=new — unknown values fall back.
-export function encodeState({ domain, q, newest }) {
+export function encodeState({ domain, q, order }) {
   const p = new URLSearchParams();
   if (domain) p.set('f', domain);
   if (q && q.trim()) p.set('q', q.trim());
-  if (newest) p.set('o', 'new');
+  if (order && ORDERS.includes(order)) p.set('o', order);
   const s = p.toString();
   return s ? `?${s}` : '';
 }
 export function decodeState(search) {
   const p = new URLSearchParams(search || '');
   const f = p.get('f') || '';
-  return { domain: DOMAIN_KEYS.includes(f) ? f : '', q: (p.get('q') || '').slice(0, 80), newest: p.get('o') === 'new' };
+  const o = p.get('o') || '';
+  return { domain: DOMAIN_KEYS.includes(f) ? f : '', q: (p.get('q') || '').slice(0, 80), order: ORDERS.includes(o) ? o : '' };
 }
 
-// The list opens at 1900; "newest first" puts the years people know at the top instead of
-// ~20,000 px down a phone. A copy, so the data's own order is never flipped under search.
-export const ordered = (rows, newest) => (newest ? [...rows].sort((a, b) => b.year - a.year) : rows);
+// The list opens at 1900, on 28-citation papers; "newest first" puts the years people know at
+// the top instead of ~20,000 px down a phone, and "most cited" the landmarks (Bandura,
+// Convex Optimization, ImageNet), by each year's first shown work — under a search, its best
+// match — ties to the older year. A copy, so the data's own order is never flipped.
+export function ordered(rows, order) {
+  if (order === 'new') return [...rows].sort((a, b) => b.year - a.year);
+  if (order === 'cited') return [...rows].sort((a, b) => (b.works[0]?.cites ?? 0) - (a.works[0]?.cites ?? 0) || a.year - b.year);
+  return rows;
+}
 
 /* The link to one year's entry, for sharing: "?f=3#y1998" when that year has works in the
  * chosen field, "#y1998" otherwise. Never the search: a friend opening the link must land

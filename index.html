@@ -40,12 +40,12 @@ main a,main summary,main button{scroll-margin-top:calc(var(--bar-h,130px) + 8px)
 .fields button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
 /* wrap: at 320 px the select left the search box too narrow to read its own placeholder
    ("Title, author, year" needs 163 px of box: the search field keeps room for its clear
-   button). "Newest" sits on the field-chip line, which always has room left at its end:
-   in this row it wrapped alone onto a third line of sticky bar at 320-375 px (+46 px). */
+   button). The order buttons sit above the bar, not in it: chosen once, they need not ride
+   along, and in the bar "Newest" + "Most cited" took a line of their own at 360 and 760 px
+   (2026-12-06). */
 .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
 .chips .fields{display:contents}
-/* a real 40 px tap target that takes a 29 px chip line: it overhangs into the 6 px gaps */
-.chips .order{margin:-5.5px 0 -5.5px auto}
+.orders{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;font-size:13px;color:var(--ink-2)}
 .row{display:flex;gap:6px;flex-wrap:wrap}
 .row #q{flex:1 1 163px}
 input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
@@ -92,10 +92,15 @@ input,select,textarea{font-size:16px!important}
     Stanford authors are in bold. Older papers have had longer to be cited, so compare a year with its neighbours, not with this one.</p>
   <p class="story"><a href="story/">Read the story: how Stanford turned from physics to medicine &rarr;</a></p>
 
+  <div class="orders" role="group" aria-label="Order">
+    <span>Order</span>
+    <button id="oldest" class="order" type="button" aria-pressed="true" data-o="" title="1900 first">Oldest</button>
+    <button id="order" class="order" type="button" aria-pressed="false" data-o="new" title="Newest years first">Newest</button>
+    <button id="cited" class="order" type="button" aria-pressed="false" data-o="cited" title="Most cited first: the landmark papers, though older ones have had longer to gather citations">Most cited</button>
+  </div>
   <div class="bar-top">
     <div class="chips">
       <ul class="fields" id="fields" role="list" aria-label="Field"></ul>
-      <button id="order" class="order" type="button" aria-pressed="false" title="Newest years first">Newest</button>
     </div>
     <div class="row">
       <label class="v" for="q">Search</label><input id="q" type="search" autocomplete="off" placeholder="Title, author, year">

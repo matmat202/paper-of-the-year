@@ -3,7 +3,7 @@ import { search, emptyHint, authorLine, barFrac, fmt, workUrl, decadeOf, isParti
 const $ = (id) => document.getElementById(id);
 let D = null;
 let MAX = 1;
-const state = { domain: '', q: '', newest: false };
+const state = { domain: '', q: '', order: '' };
 
 function workEl(w, big) {
   const frag = document.createDocumentFragment();
@@ -36,14 +36,14 @@ function workEl(w, big) {
 }
 
 function draw() {
-  const rows = ordered(search(D.years, state.domain, state.q), state.newest);
+  const rows = ordered(search(D.years, state.domain, state.q), state.order);
   const ol = $('years');
   ol.replaceChildren();
   const label = state.domain ? D.domains[state.domain] : 'every field';
   $('status').textContent = state.q
     ? `${rows.length} ${rows.length === 1 ? 'year has' : 'years have'} a match for “${state.q}” in ${label}.`
     : `${rows.length} years, ${label}.`;
-  if (state.newest && rows.length > 1) $('status').textContent = $('status').textContent.replace(/\.$/, ', newest first.');
+  if (state.order && rows.length > 1) $('status').textContent = $('status').textContent.replace(/\.$/, state.order === 'new' ? ', newest first.' : ', most cited first.');
   $('status').textContent += ` Citations as of ${asOf(D.fetched)}.`;
   if (!rows.length) {
     const li = document.createElement('li'); li.className = 'empty';
@@ -85,7 +85,9 @@ function draw() {
   }
   mark();
   const jump = $('jump');
+  // in list order, except most cited, where list order would scramble the decades
   const decades = [...new Set(rows.map((r) => decadeOf(r.year)))];
+  if (state.order === 'cited') decades.sort((a, b) => a - b);
   jump.replaceChildren(new Option('Decade', ''), ...decades.map((d) => new Option(`${d}s`, String(d))));
 }
 
@@ -115,7 +117,7 @@ function sync(keepHash = false) {
   history.replaceState(null, '', location.pathname + encodeState(state) + (keepHash ? location.hash : ''));
   for (const b of document.querySelectorAll('#fields button')) b.setAttribute('aria-pressed', String(b.dataset.d === state.domain));
   if ($('q').value !== state.q) $('q').value = state.q;
-  $('order').setAttribute('aria-pressed', String(state.newest));
+  for (const b of document.querySelectorAll('.orders button')) b.setAttribute('aria-pressed', String(b.dataset.o === state.order));
 }
 
 async function main() {
@@ -141,8 +143,8 @@ async function main() {
   });
   // Flipping the order deep in the list would leave the reader at a random year: start over
   // at the top of the list, under the sticky bar.
-  $('order').addEventListener('click', () => {
-    state.newest = !state.newest; sync(); draw();
+  for (const b of document.querySelectorAll('.orders button')) b.addEventListener('click', () => {
+    state.order = b.dataset.o; sync(); draw();
     if (window.scrollY > $('years').offsetTop) $('years').firstElementChild?.scrollIntoView({ block: 'start' });
   });
   $('jump').addEventListener('change', (e) => {
