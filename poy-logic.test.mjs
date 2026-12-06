@@ -103,6 +103,21 @@ eq('an unknown order is neither written nor read', [L.encodeState({ order: 'best
   const cr = [c(1931, 500), c(2019, 9000), c(1990, 40), c(1957, 9000), c(2026, 120)];
   eq('most cited sorts by the first work, ties to the older year', L.ordered(cr, 'cited').map((r) => r.year), [1957, 2019, 1931, 2026, 1990]);
   eq('most cited never flips the rows it was given', cr.map((r) => r.year), [1931, 2019, 1990, 1957, 2026]);
+
+  // fetch.py writes cites: w.get("cited_by_count"), so a work OpenAlex has no count for
+  // arrives as null. Null must read as 0 (last), not as 1 — which would tie it with the
+  // genuinely-once-cited year and lift it above a real zero. Four rows, input misordered,
+  // with 0 and null tied so the year tie-break is the only thing separating them.
+  const nr = [{ year: 1990, works: [{ cites: null }] }, { year: 2000, works: [{ cites: 1 }] },
+              { year: 1970, works: [{ cites: 0 }] }, { year: 1980, works: [{ cites: 5 }] }];
+  eq('an uncounted paper (cites: null) sorts as zero, behind a single citation',
+     L.ordered(nr, 'cited').map((r) => r.year), [1980, 2000, 1970, 1990]);
+  // The same four rows fed in a different order. The comparator defaults BOTH sides, and a
+  // default applied to only one of them is asymmetric: it survives the line above and shows
+  // up only once the null row reaches the comparator as `a`, which depends on input order.
+  const nr2 = [nr[1], nr[0], nr[2], nr[3]];
+  eq('the citation order does not depend on the order the rows arrived in',
+     L.ordered(nr2, 'cited').map((r) => r.year), [1980, 2000, 1970, 1990]);
 }
 eq('bad field falls back', L.decodeState('?f=9').domain, '');
 
