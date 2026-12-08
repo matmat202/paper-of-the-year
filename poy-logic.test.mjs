@@ -251,12 +251,15 @@ ok('LDA (2003) links to the paper at jmlr.org, not a dead DOI', lda.length >= 1 
     w('W2066636486', 'The anatomy of a search engine', [['Sergey Brin', 1]]),
     w('Q1', 'k‐means++: careful seeding', [['Wei‐Hung Weng', 1]]), // U+2010, as OpenAlex writes them
     w('Q2', 'Means of knots', [['Ann Lee', 1]]),
+    w('Q3', 'Latent dirichlet allocation', [['Andrew Y. Ng', 1], ['Michael I. Jordan', 1]]),
   ] }];
   eq('a known-as name finds a paper whose title lacks it', L.search(hy, '', 'pagerank')[0]?.works.map((x) => x.id), ['W2066636486']);
   eq('a work with no known-as name has none', L.knownAs({ id: 'Q2' }), []);
   eq('a typed hyphen matches U+2010 whole ("k" is too short to match as a part)', L.search(hy, '', 'k-means')[0]?.works.map((x) => x.id), ['Q1']);
   eq('a one-letter part never matches alone ("k" + "means" is not k-means)', L.search(hy, '', 'k-knots'), []);
   eq('an ASCII hyphen finds U+2010 in a name', L.search(hy, '', 'wei-hung')[0]?.works.map((x) => x.id), ['Q1']);
+  // the boundary itself: a two-letter part counts, one letter does not
+  eq('a two-letter part counts ("ng-jordan" is Ng and Jordan)', L.search(hy, '', 'ng-jordan')[0]?.works.map((x) => x.id), ['Q3']);
   eq('every part of a dashed word must match', L.search(hy, '', 'brin-hellman'), []);
 }
 // On the shipped data: the names a reader actually types, en dash and hyphen alike.
