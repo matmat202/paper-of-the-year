@@ -14,17 +14,61 @@ export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}+/gu, 
 // is a birth year, and no title holds one.
 const yearWord = (x, year) => (/^\d{4}$/.test(x) && +x === year) || (/^\d{3}0s$/.test(x) && +x.slice(0, 4) === decadeOf(year));
 
-/* Years whose shown works match a query (every word, in title, authors, topic or
- * field, or the year itself). Each kept year carries only its matching works, in their
- * original order. */
+/* The names a landmark goes by that its title does not hold, keyed by OpenAlex id. The
+ * page's own description promised "PageRank" and "Diffie–Hellman", and searching either
+ * found no year (2026-12-07). Search reads these and the card shows them; an id that a
+ * refetch drops is caught by the test, which checks every key against the shipped data. */
+export const KNOWN = {
+  W2066636486: ['PageRank', 'Google'],
+  W2156186849: ['Diffie–Hellman', 'public-key cryptography'],
+  W1880262756: ['LDA'],
+  W1678356000: ['GBM'],
+  W2259938310: ['ENCODE'],
+  W2252795400: ['LIGO', 'GW150914'],
+  W2168909179: ['Human Genome Project'],
+  W2104549677: ['1000 Genomes Project'],
+  W2624431344: ['GraphSAGE'],
+  W4387321091: ['vLLM'],
+  W3092442149: ['DDIM'],
+  W4292363360: ['ADMM'],
+  W2122111042: ['k-nearest neighbors', 'kNN'],
+  W2117539524: ['ILSVRC'],
+  W3150248096: ['AFM'],
+  W2132555912: ['glasso'],
+  W2001141328: ['Isomap'],
+  W1985987855: ['CIBERSORT'],
+  W3164692211: ['Seurat v4'],
+  W2152264416: ['ERQ', 'Emotion Regulation Questionnaire'],
+  W2031596649: ['DPPH assay'],
+  W2096773810: ['Syndrome X', 'metabolic syndrome'],
+  W2082508182: ['marshmallow test'],
+  W2126953888: ['marshmallow test'],
+  W1902237438: ['Luong attention'],
+  W4327550249: ['ESMFold', 'ESM-2'],
+  W4406152279: ['Med-PaLM 2'],
+  W4406840771: ["Humanity's Last Exam", 'HLE'],
+};
+export const knownAs = (w) => KNOWN[w.id] || [];
+
+// Every dash folds to "-": OpenAlex writes "Wei‐Hung" with U+2010, people type U+002D.
+const dashes = (s) => s.replace(/[\u2010-\u2015\u2212]/g, '-');
+// A dashed word nothing holds whole ("diffie-hellman") matches when each part does
+// (a paper by Diffie and Hellman); parts under 2 letters ("k" of "k-means") would match
+// almost anything, so such a word must match whole.
+const hasWord = (hay, x) => hay.includes(x)
+  || (x.includes('-') && x.split('-').every((p) => p.length >= 2 && hay.includes(p)));
+
+/* Years whose shown works match a query (every word, in title, authors, known-as names,
+ * topic or field, or the year itself). Each kept year carries only its matching works, in
+ * their original order. */
 export function search(years, domain, q) {
-  const words = fold(q).split(/\s+/).filter(Boolean);
+  const words = dashes(fold(q)).split(/\s+/).filter(Boolean);
   const out = [];
   for (const y of years) {
     const ws = worksFor(y, domain).filter((w) => {
       if (!words.length) return true;
-      const hay = fold(`${w.title} ${w.authors.map((a) => a[0]).join(' ')} ${w.topic || ''} ${w.field || ''}`);
-      return words.every((x) => yearWord(x, y.year) || hay.includes(x));
+      const hay = dashes(fold(`${w.title} ${w.authors.map((a) => a[0]).join(' ')} ${knownAs(w).join(' ')} ${w.topic || ''} ${w.field || ''}`));
+      return words.every((x) => yearWord(x, y.year) || hasWord(hay, x));
     });
     // "of N" is the pool the list was drawn from: that field's works when one is chosen.
     const count = domain ? (y.domain_counts || {})[domain] ?? null : y.count;
@@ -47,7 +91,7 @@ export function emptyHint(years, domain, q, domains = {}) {
   if (words.length > 1 && words.some((x) => search(years, domain, x).length)) {
     return { text: `No paper matches every word of “${q}”. Try fewer words.`, action: null };
   }
-  return { text: `Nothing matches “${q}”. The search reads the title, authors, topic and field of the papers listed here — each year's top five — not every Stanford paper.`, action: null };
+  return { text: `Nothing matches “${q}”. The search reads the title, authors, best-known name, topic and field of the papers listed here — each year's top five — not every Stanford paper.`, action: null };
 }
 
 /* "Ann Lee, Bo Chen + 3 more": up to `max` names, Stanford authors flagged for bolding.

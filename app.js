@@ -1,4 +1,4 @@
-import { search, emptyHint, authorLine, barFrac, fmt, workUrl, decadeOf, isPartial, asOf, encodeState, decodeState, yearLink, hashYear, ordered } from './poy-logic.js';
+import { search, knownAs, emptyHint, authorLine, barFrac, fmt, workUrl, decadeOf, isPartial, asOf, encodeState, decodeState, yearLink, hashYear, ordered } from './poy-logic.js';
 
 const $ = (id) => document.getElementById(id);
 let D = null;
@@ -22,6 +22,8 @@ function workEl(w, big) {
   if (line.hidden > 0) au.append(` + ${fmt(line.hidden)}${line.truncated ? '+' : ''} more`);
   if (!line.shown.some((p) => p.stanford)) au.append(line.truncated ? ' (Stanford authors past the first 100 listed)' : ' (Stanford authors further down the list)');
   frag.append(au);
+  const known = knownAs(w);
+  if (known.length) { const k = document.createElement('div'); k.className = 'known'; k.textContent = `Known as ${known.join(', ')}`; frag.append(k); }
   const meta = document.createElement('div');
   meta.className = 'meta';
   const track = document.createElement('span'); track.className = 'track';

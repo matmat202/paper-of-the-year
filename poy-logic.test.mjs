@@ -244,5 +244,34 @@ ok('LDA (2003) links to the paper at jmlr.org, not a dead DOI', lda.length >= 1 
   ok('the shipped data stays oldest first after a newest-first draw', D.years.every((y, i) => !i || D.years[i - 1].year < y.year));
 }
 
+// --- known-as names and dashed words (2026-12-07) -----------------------------------------
+// The page's own description named PageRank and Diffie–Hellman; both searches found nothing.
+{
+  const hy = [{ year: 2020, count: 1, domains: {}, top: [
+    w('W2066636486', 'The anatomy of a search engine', [['Sergey Brin', 1]]),
+    w('Q1', 'k‐means++: careful seeding', [['Wei‐Hung Weng', 1]]), // U+2010, as OpenAlex writes them
+    w('Q2', 'Means of knots', [['Ann Lee', 1]]),
+  ] }];
+  eq('a known-as name finds a paper whose title lacks it', L.search(hy, '', 'pagerank')[0]?.works.map((x) => x.id), ['W2066636486']);
+  eq('a work with no known-as name has none', L.knownAs({ id: 'Q2' }), []);
+  eq('a typed hyphen matches U+2010 whole ("k" is too short to match as a part)', L.search(hy, '', 'k-means')[0]?.works.map((x) => x.id), ['Q1']);
+  eq('a one-letter part never matches alone ("k" + "means" is not k-means)', L.search(hy, '', 'k-knots'), []);
+  eq('an ASCII hyphen finds U+2010 in a name', L.search(hy, '', 'wei-hung')[0]?.works.map((x) => x.id), ['Q1']);
+  eq('every part of a dashed word must match', L.search(hy, '', 'brin-hellman'), []);
+}
+// On the shipped data: the names a reader actually types, en dash and hyphen alike.
+const find = (q) => L.search(D.years, '', q).map((r) => r.year);
+eq('shipped: "PageRank" finds 1998', find('PageRank'), [1998]);
+eq('shipped: "Diffie-Hellman" finds 1976', find('Diffie-Hellman'), [1976]);
+eq('shipped: "Diffie–Hellman" (en dash) finds 1976', find('Diffie–Hellman'), [1976]);
+// 1972's paper is not in that year's overall five, only in Social Sciences' five.
+eq('shipped: "marshmallow" finds 1970, and 1972 under Social Sciences', [find('marshmallow'), L.search(D.years, '2', 'marshmallow').map((r) => r.year)], [[1970], [1970, 1972]]);
+// A refetch that re-ids or drops a work would leave its name searching for nothing.
+{
+  const ids = new Set(D.years.flatMap((y) => [...y.top, ...Object.values(y.domains).flat()].map((x) => x.id)));
+  eq('shipped: every known-as id is on the page', Object.keys(L.KNOWN).filter((id) => !ids.has(id)), []);
+  ok('shipped: known-as covers at least 25 works', Object.keys(L.KNOWN).length >= 25);
+}
+
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
