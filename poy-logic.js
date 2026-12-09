@@ -88,10 +88,27 @@ export function emptyHint(years, domain, q, domains = {}) {
       action: { domain: '', label: `Show ${wider} ${wider === 1 ? 'year' : 'years'} in every field` } };
   }
   const words = fold(q).split(/\s+/).filter(Boolean);
+  const link = openAlexLink(q, domain);
   if (words.length > 1 && words.some((x) => search(years, domain, x).length)) {
-    return { text: `No paper matches every word of “${q}”. Try fewer words.`, action: null };
+    return { text: `No paper matches every word of “${q}”. Try fewer words.`, action: null, link };
   }
-  return { text: `Nothing matches “${q}”. The search reads the title, authors, best-known name, topic and field of the papers listed here — each year's top five — not every Stanford paper.`, action: null };
+  return { text: `Nothing matches “${q}”. The search reads the title, authors, best-known name, topic and field of the papers listed here — each year's top five — not every Stanford paper.`, action: null, link };
+}
+
+/* The way on from a miss: the same query over EVERY Stanford paper, on OpenAlex, most cited
+ * first, in the chosen field. "CRISPR", "transformer" and "word2vec" are in no year's top
+ * five, and the empty hint saying so left nothing to tap (2026-12-09). Title and abstract,
+ * not OpenAlex's default search, which reads full text: there "CRISPR" put a single-cell
+ * paper first. "," "|" and ":" are the filter's own syntax, and "!" negates, so they become
+ * spaces; a query left with nothing gets no link. */
+export const OPENALEX_STANFORD = 'i97018004';
+export function openAlexLink(q, domain) {
+  const term = String(q ?? '').replace(/[,|:!]+/g, ' ').trim().replace(/\s+/g, ' ');
+  if (!term) return null;
+  const f = [`authorships.institutions.lineage:${OPENALEX_STANFORD}`, `title_and_abstract.search:${encodeURIComponent(term)}`];
+  if (domain && DOMAIN_KEYS.includes(domain)) f.push(`primary_topic.domain.id:${domain}`);
+  return { href: `https://openalex.org/works?filter=${f.join(',')}&sort=cited_by_count:desc`,
+    label: `Every Stanford paper on “${term}”, on OpenAlex` };
 }
 
 /* "Ann Lee, Bo Chen + 3 more": up to `max` names, Stanford authors flagged for bolding.

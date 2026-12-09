@@ -56,6 +56,10 @@ function draw() {
       b.addEventListener('click', () => { state.domain = hint.action.domain; sync(); draw(); });
       li.append(' ', b);
     }
+    if (hint.link) {
+      const a = document.createElement('a'); a.className = 'wider'; a.href = hint.link.href; a.rel = 'noopener'; a.textContent = `${hint.link.label} →`;
+      li.append(' ', a);
+    }
     ol.append(li);
   }
   for (const r of rows) {

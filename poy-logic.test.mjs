@@ -228,6 +228,23 @@ ok('LDA (2003) links to the paper at jmlr.org, not a dead DOI', lda.length >= 1 
     JSON.stringify(oneHit));
   const emptyQ = L.emptyHint(years, '', '   ', doms);
   ok('a blank query has no words to drop either', !/fewer words/.test(emptyQ.text), JSON.stringify(emptyQ));
+  // A miss links the same query over every Stanford paper on OpenAlex (2026-12-09).
+  const filters = (h) => new URL(h).searchParams.get('filter').split(',');
+  eq('a miss everywhere links every Stanford paper on OpenAlex, most cited first', none.link && [filters(none.link.href), new URL(none.link.href).searchParams.get('sort'), new URL(none.link.href).host],
+    [[`authorships.institutions.lineage:${L.OPENALEX_STANFORD}`, 'title_and_abstract.search:zebra'], 'cited_by_count:desc', 'openalex.org']);
+  eq('the link keeps the chosen field', filters(inField.link.href).at(-1), 'primary_topic.domain.id:2');
+  ok('"try fewer words" links the whole query too', filters(fewer.link.href)[1] === 'title_and_abstract.search:bootstrap zebra', fewer.link?.href);
+  eq('a field miss that every field would answer offers the field, not OpenAlex', L.emptyHint(years, '3', 'metacognition', doms).link, undefined);
+  // "," separates filters, "|" ORs them, ":" splits key from value, "!" negates: any of them
+  // left in would hand OpenAlex a different query, so each becomes a space.
+  const odd = L.openAlexLink('CRISPR, Cas9|base:editing !off', '');
+  eq('filter syntax in a query cannot become filter syntax in the link', filters(odd.href), [`authorships.institutions.lineage:${L.OPENALEX_STANFORD}`, 'title_and_abstract.search:CRISPR Cas9 base editing off']);
+  eq('the label quotes the cleaned query', odd.label, 'Every Stanford paper on “CRISPR Cas9 base editing off”, on OpenAlex');
+  eq('a query of only syntax gets no link', [L.openAlexLink(' ,|: ', ''), L.openAlexLink('', '')], [null, null]);
+  eq('an unknown field is not passed on', filters(L.openAlexLink('x', '9').href).length, 2);
+  // the case the link was built for, on the shipped data: no top five holds CRISPR
+  const crispr = L.emptyHint(D.years, '', 'CRISPR', D.domains);
+  ok('on the shipped data "CRISPR" misses and links OpenAlex', L.search(D.years, '', 'CRISPR').length === 0 && /title_and_abstract\.search:CRISPR&/.test(crispr.link?.href || ''), JSON.stringify(crispr));
   const shipped = L.emptyHint(D.years, '3', 'metacognition', D.domains);
   ok('on the shipped data a Physical Sciences miss offers every field', shipped.action && /^Show \d+ years? in every field$/.test(shipped.action.label), JSON.stringify(shipped));
 }
