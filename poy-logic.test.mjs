@@ -129,6 +129,39 @@ ok('an early-January fetch leaves older years final', !L.isPartial(1950, '2026-0
 eq('as-of date', L.asOf('2026-11-02'), '2 Nov 2026');
 eq('as-of keeps an unparseable date', L.asOf('soon'), 'soon');
 eq('as-of rejects month 13', L.asOf('2026-13-01'), '2026-13-01');
+// Both anchors of the ISO pattern carry weight, and neither was tested: without `^` a
+// date with anything in front of it renders as that date, and without `$` an ISO
+// *timestamp* renders as its date and silently drops the time. Either way the page would
+// show a date the extract never claimed, so an unexpected shape must come back verbatim.
+eq('as-of rejects a date with a prefix', L.asOf('as of 2026-11-02'), 'as of 2026-11-02');
+eq('as-of rejects a timestamp rather than dropping its time', L.asOf('2026-11-02T08:00:00Z'), '2026-11-02T08:00:00Z');
+
+// --- the regex anchors and flags search leans on ----------------------------------------
+// These guard mutations that bin/mutate generates but nothing reached (2026-12-11): the
+// `g` on a fold/dash replace (one occurrence folded, the rest left alone) and the `^`/`$`
+// on the two year patterns (a query that merely CONTAINS a year matching that year).
+{
+  // Two combining marks in one string, so folding only the FIRST leaves the second behind.
+  const acc = [{ year: 1897, count: 1, top: [w('E', 'Le suicide', [['\u00c9mile Durkhe\u00edm', 1]])], domains: {} }];
+  eq('every accent folds, not just the first', L.search(acc, '', 'emile durkheim').map((y) => y.year), [1897]);
+
+  // Two U+2010 dashes in one title. "k-means" has a one-letter part, so hasWord's
+  // split-on-dash fallback cannot rescue it: the dash itself has to fold.
+  const dsh = [{ year: 1982, count: 1, top: [w('F', 'Quasi\u2010Newton k\u2010means clustering', [['Stuart Lloyd', 1]])], domains: {} }];
+  eq('every dash folds, not just the first', L.search(dsh, '', 'k-means').map((y) => y.year), [1982]);
+
+  // `+x === year` already rejects most non-digits, so only a token Number() still reads as
+  // the year gets through an unanchored \d{4}: "+1998" (no leading anchor) and "1998."
+  // (no trailing one). Both are things a person actually types.
+  eq('a year must be the whole word, not its tail', L.search(years, '', '+1998'), []);
+  eq('a year must be the whole word, not its head', L.search(years, '', '1998.'), []);
+  // A decade range: the first four characters are a real decade, so x.slice(0, 4) passes,
+  // and the token both starts and ends with \d{3}0s -- it kills either missing anchor.
+  eq('a decade range is not the decade at either end', L.search(years, '', '1970s-1980s'), []);
+  // ...and the anchored forms still match, so the kills above are not just a dead branch.
+  eq('a bare year still matches', L.search(years, '', '1976').map((y) => y.year), [1976]);
+  eq('a bare decade still matches', L.search(years, '', '1970s').map((y) => y.year), [1976, 1979]);
+}
 
 // --- the shipped data -------------------------------------------------------------------
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -185,6 +218,9 @@ eq('year link drops an empty field list', L.yearLink(years, 1976, '1'), '#y1976'
 eq('year link of an unknown year has no field', L.yearLink(years, 2001, '3'), '#y2001');
 eq('hash year', L.hashYear('#y1998'), 1998);
 eq('hash that is not a year', [L.hashYear('#foot'), L.hashYear('#y19980'), L.hashYear(''), L.hashYear(undefined)], [null, null, null, null]);
+// '#y19980' above pins the trailing anchor; this pins the leading one, which nothing did:
+// unanchored, '#yy1998' would end in a valid '#y1998' and scroll to a year nobody asked for.
+eq('a hash that merely ends in a year is not one', [L.hashYear('#yy1998'), L.hashYear('#x#y1998')], [null, null]);
 // Every link the page would hand out lands on a drawn row in that field.
 for (const d of L.DOMAIN_KEYS) {
   const bad = D.years.filter((y) => { const u = L.yearLink(D.years, y.year, d); const s = L.decodeState(u.split('#')[0]);
