@@ -329,5 +329,40 @@ eq('shipped: "marshmallow" finds 1970, and 1972 under Social Sciences', [find('m
   ok('shipped: known-as covers at least 25 works', Object.keys(L.KNOWN).length >= 25);
 }
 
+// --- a query word starts a word; a short one is a whole word (2026-12-14) -----------------
+// Matched anywhere, "Ng" (Andrew Ng) found 117 of 127 years on the shipped data, starting
+// with 1902's "The Mechanism of Stomata"; "Li" 122, "Ho" 109.
+{
+  const sw = [{ year: 2001, count: 1, domains: {}, top: [
+    w('S1', 'The mechanism of stomata', [['Ann Smith', 1]]),
+    w('S2', 'Latent dirichlet allocation', [['Andrew Y. Ng', 1]]),
+    w('S3', 'Life conditions of artemia', [['Ho-Ming Chen', 1]]),
+    w('S4', 'Applied cryptography at Leeds', [['Bo Li', 1]], { field: 'AI' }),
+    w('S5', 'Meta‐analysis of sleep', [['Lee Ross', 1]]),
+    w('S6', 'Learning 3dmesh shapes', [['Kai Wu', 1]]),
+  ] }];
+  const ids = (q) => (L.search(sw, '', q)[0]?.works || []).map((x) => x.id);
+  eq('a word inside another word does not match ("ng" in "mechanism")', ids('ng'), ['S2']);
+  eq('a word must start a word, not end one ("ism")', ids('ism'), []);
+  eq('a prefix of 3+ letters matches as you type ("crypt")', ids('crypt'), ['S4']);
+  eq('a 3-letter prefix still counts ("lee" finds Lee and Leeds)', ids('lee'), ['S4', 'S5']);
+  eq('a 2-letter word must be whole ("li" is Li, not "Life")', ids('li'), ['S4']);
+  eq('a word right after a dash starts a word ("analysis")', ids('analysis'), ['S5']);
+  eq('a word right after a dash can be short ("ming" of Ho-Ming, "ho" whole)', [ids('ming'), ids('ho')], [['S3'], ['S3']]);
+  eq('the first word of the haystack starts a word', ids('the'), ['S1']);
+  eq('a short word at the very end of the haystack is whole ("ai" is the field)', ids('ai'), ['S4']);
+  // S4's first "li" is inside "applied": the scan must go on to the author "Li"
+  eq('a short word is found past an earlier in-word hit ("appLIed", then "Li")', ids('li'), ['S4']);
+  eq('each part of a dashed word must start a word too ("ism"+"mata" are inside S1)', ids('ism-mata'), []);
+  eq('a digit is part of a word ("dmesh" is inside "3dmesh")', ids('dmesh'), []);
+  ok('SHORT is 2: a 3-letter prefix is useful, a 2-letter one is noise', L.SHORT === 2);
+}
+// On the shipped data: the surname that flooded the list.
+{
+  const ng = find('Ng');
+  ok('shipped: "Ng" finds Andrew Ng\'s 2003 LDA and not 1902', ng.includes(2003) && !ng.includes(1902), JSON.stringify(ng));
+  ok('shipped: "Ng" finds a handful of years, not most of them', ng.length < 10, String(ng.length));
+}
+
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

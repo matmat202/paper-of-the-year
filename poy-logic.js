@@ -55,8 +55,21 @@ const dashes = (s) => s.replace(/[\u2010-\u2015\u2212]/g, '-');
 // A dashed word nothing holds whole ("diffie-hellman") matches when each part does
 // (a paper by Diffie and Hellman); parts under 2 letters ("k" of "k-means") would match
 // almost anything, so such a word must match whole.
-const hasWord = (hay, x) => hay.includes(x)
-  || (x.includes('-') && x.split('-').every((p) => p.length >= 2 && hay.includes(p)));
+// A query word must START a word of the haystack (prefix, so typing "crypt" already finds
+// cryptography): matched anywhere, a short surname drowned the list -- "Ng" (Andrew Ng) hit
+// 1902's "The Mechanism of Stomata", and "Li"/"Ho"/"Lee" nearly every year (2026-12-14).
+const isWordChar = (c) => /[\p{L}\p{N}]/u.test(c);
+// A word of two letters or fewer must match WHOLE: as a prefix "Li" still took every "Life".
+export const SHORT = 2;
+const startsWord = (hay, x) => {
+  for (let i = hay.indexOf(x); i !== -1; i = hay.indexOf(x, i + 1)) {
+    if (i > 0 && isWordChar(hay[i - 1])) continue;
+    if (x.length > SHORT || i + x.length === hay.length || !isWordChar(hay[i + x.length])) return true;
+  }
+  return false;
+};
+const hasWord = (hay, x) => startsWord(hay, x)
+  || (x.includes('-') && x.split('-').every((p) => p.length >= 2 && startsWord(hay, p)));
 
 /* Years whose shown works match a query (every word, in title, authors, known-as names,
  * topic or field, or the year itself). Each kept year carries only its matching works, in
