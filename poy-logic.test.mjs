@@ -364,5 +364,10 @@ eq('shipped: "marshmallow" finds 1970, and 1972 under Social Sciences', [find('m
   ok('shipped: "Ng" finds a handful of years, not most of them', ng.length < 10, String(ng.length));
 }
 
+{
+  const spaced = find('Diffie – Hellman'), joined = find('Diffie-Hellman');
+  ok('shipped: a spaced dash "Diffie – Hellman" finds 1976 like "Diffie-Hellman" does', spaced.includes(1976) && JSON.stringify(spaced) === JSON.stringify(joined), JSON.stringify(spaced));
+}
+
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

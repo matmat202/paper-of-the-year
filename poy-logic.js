@@ -75,7 +75,9 @@ const hasWord = (hay, x) => startsWord(hay, x)
  * topic or field, or the year itself). Each kept year carries only its matching works, in
  * their original order. */
 export function search(years, domain, q) {
-  const words = dashes(fold(q)).split(/\s+/).filter(Boolean);
+  // A word with no letter or digit (the spaced dash of "Diffie – Hellman") cannot start a
+  // word of anything, so it is dropped rather than failing every work (land-review, 2026-12-15).
+  const words = dashes(fold(q)).split(/\s+/).filter((x) => [...x].some(isWordChar));
   const out = [];
   for (const y of years) {
     const ws = worksFor(y, domain).filter((w) => {
