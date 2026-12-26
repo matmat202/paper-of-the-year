@@ -27,6 +27,25 @@ eq('domain with no works drops the year', L.search(years, '3', '').map((y) => y.
 eq('title search', L.search(years, '', 'search engine').map((y) => y.year), [1998]);
 eq('author search, accent- and case-blind', L.search(years, '', 'EFRÓN').map((y) => y.year), [1979]);
 eq('every word must match', L.search(years, '', 'brin cryptography'), []);
+
+// A query word must START a word of the haystack, and that is checked at EVERY occurrence
+// -- including the one at index 1. mutwatch 2026-12-26 found `i > 0` -> `i > 1` surviving
+// (poy-logic.js:66): with it, a match one character into a word is accepted because the
+// guard skips itself at i === 1, so "ootstrap" would find "Bootstrap Methods" and "rypto"
+// would find "cryptography". Every other prefix test here matches at index 0 or after a
+// space, so none of them reach that guard at i === 1. Length > SHORT on purpose: a short
+// word fails the trailing-boundary test anyway and so cannot tell the two apart.
+eq('a word starting one character into a haystack word is not a prefix match',
+   L.search(years, '', 'ootstrap'), []);
+eq('  the same word from its real start still matches  [else the check above is vacuous]',
+   L.search(years, '', 'bootstrap').map((y) => y.year), [1979]);
+// NOT a kill for that mutant, and labelled so deliberately: "rypto" sits at index 19 of
+// "new directions in cryptography", and `i > 0` vs `i > 1` can only differ at i === 1
+// exactly. Only a haystack whose FIRST word is the one matched into reaches the guard
+// there, which is why the "ootstrap" case above is the one that kills. Kept as a plain
+// mid-word regression test, under a name that does not claim more than it does.
+eq('mid-word is not a prefix match anywhere else either  [general, kills no mutant here]',
+   L.search(years, '', 'rypto'), []);
 eq('a year finds that year', L.search(years, '', '1998').map((y) => y.year), [1998]);
 eq('a year keeps all its works', L.search(years, '', '1979')[0]?.works.map((x) => x.id), ['B', 'C']);
 eq('a decade finds its years', L.search(years, '', '1970s').map((y) => y.year), [1976, 1979]);
